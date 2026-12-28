@@ -1170,6 +1170,19 @@
       style: 'width:110px; flex-shrink:0; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--field); color:var(--ink); font:inherit; font-size:14px; text-align:center; letter-spacing:2px;'
     });
 
+    var scanStatusEl = h('div', {
+      id: 'scanStatusLine',
+      style: 'margin-top:8px; font-size:12px; color:var(--muted); display:flex; align-items:center; justify-content:space-between; gap:8px;'
+    },
+      h('span', { id: 'scanStatusText', text: state.scanStatusText || '스캔 위치 확인 대기 중' }),
+      h('button', {
+        type: 'button',
+        class: 'mini-btn',
+        style: 'padding:4px 8px; font-size:11px;',
+        on: { click: function () { delete loggedScans[eq.code]; logScanPosition(eq, true); } }
+      }, '위치 기록')
+    );
+
     var heroCard = h('section', { class: 'card' },
       h('div', { class: 'eq-hero-top' },
         h('div', null,
@@ -1178,6 +1191,7 @@
         ),
         statusBadge(eq.status)
       ),
+      scanStatusEl,
       h('div', { style: 'margin: 14px 0 16px;' },
         h('div', { class: 'sec-head', style: 'margin-bottom: 8px;' },
           h('span', { class: 'sec-lbl', text: '상태 변경' }),
@@ -1629,28 +1643,66 @@
    * 저장 동작
    * ---------------------------------------------------------- */
   var loggedScans = {};
-  function logScanPosition(eq) {
-    if (!eq || !eq.code || loggedScans[eq.code]) return;
-    if (!navigator.geolocation || !navigator.geolocation.getCurrentPosition) return;
+  function setScanStatus(text, color) {
+    state.scanStatusText = text;
+    var el = document.getElementById('scanStatusText');
+    if (el) {
+      el.textContent = text;
+      el.style.color = color || '';
+    }
+  }
+  function logScanPosition(eq, manual) {
+    if (!eq || !eq.code) return;
+    if (!manual && loggedScans[eq.code]) return;
+    if (!navigator.geolocation || !navigator.geolocation.getCurrentPosition) {
+      setScanStatus('이 브라우저에선 GPS를 쓸 수 없어요 (크롬·삼성인터넷 권장)', '#DC2626');
+      return;
+    }
     loggedScans[eq.code] = true;
+    setScanStatus('스캔 위치 확인 중…');
     try {
       navigator.geolocation.getCurrentPosition(
         function (pos) {
-          if (!pos || !pos.coords) return;
+          if (!pos || !pos.coords) {
+            setScanStatus('위치 좌표를 받지 못했어요', '#DC2626');
+            return;
+          }
+          var lat = pos.coords.latitude;
+          var lng = pos.coords.longitude;
+          var acc = pos.coords.accuracy ? Math.round(pos.coords.accuracy) : 0;
+          setScanStatus('좌표 저장 중… (' + lat.toFixed(4) + ', ' + lng.toFixed(4) + ')');
           api('recordScanLocation', [{
             eqId: eq.code,
             eqName: eq.name || '',
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude,
-            accuracy: pos.coords.accuracy || 0
+            lat: lat,
+            lng: lng,
+            accuracy: acc
           }]).then(function (res) {
-            if (res && res.ok) showToast('스캔 위치가 기록됐어요');
-          }).catch(function () {});
+            if (res && res.ok) {
+              setScanStatus('스캔 위치 기록됨 · ' + (res.time ? res.time.slice(11, 16) : '방금') + (acc ? ' (±' + acc + 'm)' : ''), '#059669');
+              showToast('스캔 위치가 기록됐어요');
+            } else {
+              setScanStatus('저장 실패: ' + ((res && res.error) || '알 수 없는 오류'), '#DC2626');
+            }
+          }).catch(function (err) {
+            setScanStatus('전송 오류: ' + ((err && err.message) || '네트워크 확인'), '#DC2626');
+          });
         },
-        function () {},
-        { enableHighAccuracy: false, timeout: 7000, maximumAge: 30000 }
+        function (err) {
+          var code = err && err.code;
+          if (code === 1) {
+            setScanStatus('위치 권한이 거부됐어요 (주소창 자물쇠 → 위치 허용)', '#DC2626');
+          } else if (code === 2) {
+            setScanStatus('GPS 신호를 못 잡았어요 (실내/위치 켜짐 확인)', '#D97706');
+          } else {
+            setScanStatus('위치 확인 시간이 초과됐어요 (버튼 눌러 재시도)', '#D97706');
+          }
+        },
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 30000 }
       );
-    } catch (e) {}
+    } catch (e) {
+      setScanStatus('위치 기능 오류: ' + (e.message || ''), '#DC2626');
+    }
   }
 
   function getCurrentGpsText(cb) {
