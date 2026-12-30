@@ -1097,7 +1097,7 @@
       var filtered = items.filter(function (it) {
         if (state.filter !== '전체' && it.status !== state.filter) return false;
         if (!q) return true;
-        return [it.code, it.name, it.category, it.model, it.location, it.owner, it.note]
+        return [it.code, it.name, it.category, it.model, it.serial, it.location, it.owner, it.note]
           .some(function (v) { return String(v || '').toLowerCase().indexOf(q) >= 0; });
       });
       countEl.textContent = filtered.length + '건';
@@ -1206,6 +1206,7 @@
       h('div', { class: 'info-grid' },
         infoCell('분류', eq.category || '-'),
         infoCell('모델명', eq.model || '-'),
+        infoCell('S/N', eq.serial || '-'),
         infoCell('현재 위치', eq.location || '-'),
         infoCell('담당자', eq.owner || '-'),
         infoCell('최근 점검일', eq.lastCheck || '-'),
@@ -1392,6 +1393,7 @@
     }));
     categorySel.value = '측정기';
     var modelInput = h('input', { type: 'text', id: 'fModel', maxlength: '100', placeholder: '예: 센코 SP-MGT' });
+    var serialInput = h('input', { type: 'text', id: 'fSerial', maxlength: '100', placeholder: '예: SN-2026-0001' });
     var locationInput = h('input', { type: 'text', id: 'fLocation', maxlength: '100', placeholder: '예: 오창공장 안전관리실', value: '오창공장' });
     var ownerInput = h('input', { type: 'text', id: 'fOwner', maxlength: '40', placeholder: '담당자 이름', value: state.lastAuthor || '' });
     var statusSel = h('select', { id: 'fStatus' }, STATUSES.map(function (st) {
@@ -1428,6 +1430,7 @@
           name: name,
           category: categorySel.value,
           model: modelInput.value.trim(),
+          serial: serialInput.value.trim(),
           location: locationInput.value.trim(),
           owner: ownerInput.value.trim(),
           status: statusSel.value,
@@ -1473,6 +1476,7 @@
       ),
       h('div', { class: 'field' }, h('label', { for: 'fName', text: '장비명 *' }), nameInput),
       h('div', { class: 'field' }, h('label', { for: 'fModel', text: '제조사 / 모델명' }), modelInput),
+      h('div', { class: 'field' }, h('label', { for: 'fSerial', text: 'S/N (시리얼 번호)' }), serialInput),
       h('div', { class: 'form-row' },
         h('div', { class: 'field' }, h('label', { for: 'fLocation', text: '현재 위치' }), locationInput),
         h('div', { class: 'field' }, h('label', { for: 'fOwner', text: '담당자' }), ownerInput)
